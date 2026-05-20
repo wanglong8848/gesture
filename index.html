@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>手势粒子宇宙</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Rajdhani',sans-serif;color:#fff}
+  #mainCanvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1}
+  #loadingScreen{position:fixed;inset:0;background:#000;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;transition:opacity 0.8s ease}
+  .load-title{font-family:'Orbitron',monospace;font-size:clamp(16px,4vw,32px);font-weight:900;letter-spacing:6px;text-align:center;line-height:1.6;background:linear-gradient(135deg,#00ffc8,#0088ff,#ff00cc);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .load-bar-wrap{width:260px;height:2px;background:rgba(255,255,255,0.1);border-radius:2px;overflow:hidden}
+  .load-bar{height:100%;background:linear-gradient(90deg,#00ffc8,#0088ff);width:0%;transition:width 0.4s;box-shadow:0 0 10px #00ffc8}
+  .load-msg{font-size:11px;letter-spacing:3px;color:rgba(255,255,255,0.4);font-weight:300}
+  #permScreen{position:fixed;inset:0;background:rgba(0,0,0,0.96);z-index:150;display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:40px}
+  .perm-icon{font-size:60px}
+  .perm-title{font-family:'Orbitron',monospace;font-size:18px;letter-spacing:4px;color:#00ffc8;text-align:center}
+  .perm-desc{font-size:14px;line-height:1.8;color:rgba(255,255,255,0.5);text-align:center;max-width:360px;letter-spacing:1px}
+  .perm-btn{padding:16px 48px;background:transparent;border:1px solid rgba(0,255,200,0.5);color:#00ffc8;font-family:'Orbitron',monospace;font-size:13px;letter-spacing:3px;cursor:pointer;border-radius:8px;-webkit-appearance:none}
+  .perm-btn:active{background:rgba(0,255,200,0.15)}
+  #hud{position:fixed;top:0;left:0;right:0;z-index:10;padding:env(safe-area-inset-top,16px) 20px 12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,0.5),transparent)}
+  .hud-l .t{font-family:'Orbitron',monospace;font-size:12px;font-weight:700;letter-spacing:3px;color:rgba(0,255,200,0.9)}
+  .hud-l .s{font-size:10px;letter-spacing:2px;color:rgba(255,255,255,0.3);margin-top:3px}
+  .hud-r{text-align:right}
+  .stat{font-size:10px;letter-spacing:2px;color:rgba(255,255,255,0.35);margin-bottom:3px}
+  .stat span{color:rgba(0,255,200,0.8);font-weight:600}
+  #camWrap{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);right:16px;z-index:10;border:1px solid rgba(0,255,200,0.25);border-radius:12px;overflow:hidden;width:120px;height:90px}
+  #inputVideo{width:120px;height:90px;object-fit:cover;transform:scaleX(-1);opacity:0.8;display:block}
+  #overlayCanvas{position:absolute;top:0;left:0;width:120px;height:90px;transform:scaleX(-1)}
+  #modeBadge{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);left:50%;transform:translateX(-50%);z-index:10;padding:8px 20px;background:rgba(0,0,0,0.6);border:1px solid rgba(0,255,200,0.2);border-radius:20px;font-family:'Orbitron',monospace;font-size:11px;letter-spacing:3px;color:rgba(0,255,200,0.8);pointer-events:none;white-space:nowrap}
+  #guide{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);z-index:10;pointer-events:none}
+  .g-item{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .g-icon{font-size:14px;width:20px;text-align:center}
+  .g-text{font-size:10px;letter-spacing:1px;color:rgba(255,255,255,0.4)}
+  body::after{content:'';position:fixed;inset:0;z-index:50;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.02) 2px,rgba(0,0,0,0.02) 4px)}
+</style>
+</head>
+<body>
+<canvas id="mainCanvas"></canvas>
+<div id="loadingScreen">
+  <div class="load-title">手势粒子宇宙<br>GESTURE UNIVERSE</div>
+  <div class="load-bar-wrap"><div class="load-bar" id="loadBar"></div></div>
+  <div class="load-msg" id="loadMsg">初始化系统...</div>
+</div>
+<div id="permScreen">
+  <div class="perm-icon">📷</div>
+  <div class="perm-title">需要摄像头权限</div>
+  <div class="perm-desc">此体验使用摄像头实时追踪手势。所有AI计算均在本地完成，不会上传任何数据。</div>
+  <button class="perm-btn" id="allowBtn">开启摄像头</button>
+</div>
+<div id="hud">
+  <div class="hud-l">
+    <div class="t">GESTURE UNIVERSE</div>
+    <div class="s">手势粒子交互系统</div>
+  </div>
+  <div class="hud-r">
+    <div class="stat">状态: <span id="stStatus">INIT</span></div>
+    <div class="stat">粒子: <span id="stCount">—</span></div>
+  </div>
+</div>
+<div id="camWrap">
+  <video id="inputVideo" autoplay playsinline muted></video>
+  <canvas id="overlayCanvas"></canvas>
+</div>
+<div id="modeBadge">✋ 张开手 — 吸引</div>
+<div id="guide">
+  <div class="g-item"><span class="g-icon">✋</span><span class="g-text">张手 吸引</span></div>
+  <div class="g-item"><span class="g-icon">✊</span><span class="g-text">握拳 排斥</span></div>
+  <div class="g-item"><span class="g-icon">☝️</span><span class="g-text">一指 画线</span></div>
+  <div class="g-item"><span class="g-icon">🙌</span><span class="g-text">双手 旋涡</span></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script>
+const canvas=document.getElementById('mainCanvas'),ctx=canvas.getContext('2d');
+const oc=document.getElementById('overlayCanvas'),octx=oc.getContext('2d');
+let W,H;
+function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight}
+resize();window.addEventListener('resize',resize);
+class Particle{
+  constructor(){this.init()}
+  init(){
+    this.x=Math.random()*W;this.y=Math.random()*H;
+    this.vx=(Math.random()-.5)*1.2;this.vy=(Math.random()-.5)*1.2;
+    this.baseSize=Math.random()*2+.5;this.size=this.baseSize;
+    this.life=Math.random();this.maxLife=.5+Math.random()*.5;
+    this.hue=160+Math.random()*60;this.alpha=0;this.energy=0;this.trail=[]
+  }
+  update(pts,mode){
+    this.trail.push({x:this.x,y:this.y});
+    if(this.trail.length>7)this.trail.shift();
+    this.life+=.0025;
+    if(this.life>this.maxLife){this.init();return}
+    const t=this.life/this.maxLife;
+    this.alpha=(t<.1?t/.1:t>.8?(1-t)/.2:1)*.88;
+    this.energy*=.91;
+    for(const p of pts){
+      const dx=p.x-this.x,dy=p.y-this.y,d=Math.sqrt(dx*dx+dy*dy)||.001;
+      if(d<220){
+        const f=((220-d)/220)**2*3.5;
+        if(mode==='attract'){this.vx+=dx/d*f*.14;this.vy+=dy/d*f*.14;this.energy=Math.max(this.energy,f/3.5);this.hue=160+(f/3.5)*80}
+        else if(mode==='repel'){this.vx-=dx/d*f*.22;this.vy-=dy/d*f*.22;this.energy=Math.max(this.energy,f/3.5);this.hue=280+(f/3.5)*60}
+        else if(mode==='draw'){this.vx+=dx/d*f*.07;this.vy+=dy/d*f*.07;this.energy=Math.max(this.energy,(f/3.5)*.5);this.hue=40+(f/3.5)*40}
+        else if(mode==='vortex'){const a=Math.atan2(dy,dx)+Math.PI*.5;this.vx+=Math.cos(a)*f*.11;this.vy+=Math.sin(a)*f*.11;this.energy=Math.max(this.energy,f/3.5);this.hue=200+(f/3.5)*120}
+      }
+    }
+    this.vx=this.vx*.97+(Math.random()-.5)*.25;
+    this.vy=this.vy*.97+(Math.random()-.5)*.25;
+    const sp=Math.sqrt(this.vx*this.vx+this.vy*this.vy);
+    if(sp>7){this.vx=this.vx/sp*7;this.vy=this.vy/sp*7}
+    this.x+=this.vx;this.y+=this.vy;
+    if(this.x<-50)this.x=W+50;if(this.x>W+50)this.x=-50;
+    if(this.y<-50)this.y=H+50;if(this.y>H+50)this.y=-50;
+    this.size=this.baseSize+this.energy*3.5
+  }
+  draw(ctx){
+    if(this.trail.length>2&&this.energy>.05){
+      ctx.beginPath();ctx.moveTo(this.trail[0].x,this.trail[0].y);
+      for(let i=1;i<this.trail.length;i++)ctx.lineTo(this.trail[i].x,this.trail[i].y);
+      ctx.strokeStyle=`hsla(${this.hue},100%,70%,${this.alpha*.18*this.energy})`;
+      ctx.lineWidth=this.size*.4;ctx.stroke()
+    }
+    const g=ctx.createRadialGradient(this.x,this.y,0,this.x,this.y,this.size*3.5);
+    g.addColorStop(0,`hsla(${this.hue},100%,92%,${this.alpha})`);
+    g.addColorStop(.4,`hsla(${this.hue},100%,65%,${this.alpha*.55})`);
+    g.addColorStop(1,`hsla(${this.hue},100%,50%,0)`);
+    ctx.beginPath();ctx.arc(this.x,this.y,this.size*3.5,0,Math.PI*2);ctx.fillStyle=g;ctx.fill()
+  }
+}
+function drawLinks(ps){
+  const D=75;
+  for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++){
+    const a=ps[i],b=ps[j];
+    if(a.energy<.05&&b.energy<.05)continue;
+    const dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy);
+    if(d<D){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+    ctx.strokeStyle=`hsla(${(a.hue+b.hue)/2},100%,70%,${(1-d/D)*Math.min(a.alpha,b.alpha)*.28})`;
+    ctx.lineWidth=.5;ctx.stroke()}
+  }
+}
+let handData=[],currentMode='attract',frameN=0;
+const MODEINFO={attract:{emoji:'✋',text:'张手 — 吸引粒子',color:'0,255,200'},repel:{emoji:'✊',text:'握拳 — 爆炸排斥',color:'255,80,160'},draw:{emoji:'☝️',text:'一指 — 画线轨迹',color:'255,210,0'},vortex:{emoji:'🙌',text:'双手 — 旋涡模式',color:'120,120,255'}};
+function detectMode(lms,count){
+  if(!lms||!lms.length)return'attract';
+  if(count>=2)return'vortex';
+  const lm=lms[0],ext=[lm[8].y<lm[6].y,lm[12].y<lm[10].y,lm[16].y<lm[14].y,lm[20].y<lm[18].y];
+  const n=ext.filter(Boolean).length;
+  if(n===1&&ext[0])return'draw';
+  if(n<=1&&!ext[0])return'repel';
+  return'attract'
+}
+function screenPts(lms){
+  const pts=[];
+  for(const lm of lms)for(const i of[0,4,8,12,16,20,9])if(lm[i])pts.push({x:(1-lm[i].x)*W,y:lm[i].y*H});
+  return pts
+}
+const N=window.innerWidth<768?600:900;
+const particles=Array.from({length:N},()=>new Particle());
+function drawBG(){
+  ctx.fillStyle='rgba(0,0,0,0.17)';ctx.fillRect(0,0,W,H);
+  const vg=ctx.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,H*.9);
+  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,0.45)');
+  ctx.fillStyle=vg;ctx.fillRect(0,0,W,H)
+}
+const HLINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawHands(){
+  if(!handData.length){octx.clearRect(0,0,120,90);return}
+  octx.clearRect(0,0,120,90);
+  const lm=handData[0];
+  octx.strokeStyle='rgba(0,255,200,0.5)';octx.lineWidth=1;
+  for(const[a,b]of HLINKS){octx.beginPath();octx.moveTo(lm[a].x*120,lm[a].y*90);octx.lineTo(lm[b].x*120,lm[b].y*90);octx.stroke()}
+  const tips=[4,8,12,16,20];
+  for(let i=0;i<lm.length;i++){octx.beginPath();octx.arc(lm[i].x*120,lm[i].y*90,tips.includes(i)?3.5:1.8,0,Math.PI*2);octx.fillStyle=tips.includes(i)?'rgba(0,255,200,0.95)':'rgba(255,255,255,0.6)';octx.fill()}
+  const c=MODEINFO[currentMode].color;
+  for(const pt of screenPts(handData)){
+    const gr=ctx.createRadialGradient(pt.x,pt.y,0,pt.x,pt.y,70);
+    gr.addColorStop(0,`rgba(${c},0.14)`);gr.addColorStop(1,`rgba(${c},0)`);
+    ctx.beginPath();ctx.arc(pt.x,pt.y,70,0,Math.PI*2);ctx.fillStyle=gr;ctx.fill()
+  }
+}
+function loop(){
+  requestAnimationFrame(loop);frameN++;
+  drawBG();
+  const pts=screenPts(handData);
+  currentMode=detectMode(handData,handData.length);
+  for(const p of particles)p.update(pts,currentMode);
+  drawLinks(particles);
+  for(const p of particles)p.draw(ctx);
+  drawHands();
+  if(frameN%12===0){
+    const info=MODEINFO[currentMode];
+    document.getElementById('modeBadge').textContent=`${info.emoji} ${info.text}`;
+    document.getElementById('stStatus').textContent=handData.length>0?'TRACKING':'SCANNING'
+  }
+}
+function setLoad(pct,msg){document.getElementById('loadBar').style.width=pct+'%';document.getElementById('loadMsg').textContent=msg}
+function startMP(video){
+  const hands=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+  hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.55});
+  hands.onResults(r=>{handData=r.multiHandLandmarks||[];if(!handData.length)octx.clearRect(0,0,120,90)});
+  const cam=new Camera(video,{onFrame:async()=>{await hands.send({image:video})},width:640,height:480});
+  cam.start().then(()=>{
+    setLoad(100,'系统就绪 ✓');
+    document.getElementById('stCount').textContent=N;
+    setTimeout(()=>{const ls=document.getElementById('loadingScreen');ls.style.opacity='0';setTimeout(()=>ls.style.display='none',900)},600)
+  }).catch(err=>{console.error(err);setLoad(100,'启动失败，请刷新')})
+}
+function askCamera(){
+  setLoad(70,'请求摄像头权限...');
+  navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'}})
+  .then(stream=>{
+    const v=document.getElementById('inputVideo');v.srcObject=stream;
+    v.onloadedmetadata=()=>{setLoad(88,'启动手势追踪...');startMP(v)}
+  }).catch(()=>{document.getElementById('permScreen').style.display='flex';setLoad(65,'等待权限...')})
+}
+function boot(){
+  setLoad(10,'加载AI模型...');
+  loop();
+  document.getElementById('allowBtn').onclick=()=>{document.getElementById('permScreen').style.display='none';askCamera()};
+  let tries=0;
+  const wait=setInterval(()=>{
+    tries++;setLoad(10+Math.min(tries*4,50),'加载AI模型...');
+    if(typeof Hands!=='undefined'&&typeof Camera!=='undefined'){clearInterval(wait);setLoad(65,'初始化完成...');askCamera()}
+    if(tries>40){clearInterval(wait);setLoad(60,'网络较慢，请稍候...')}
+  },300)
+}
+window.addEventListener('load',boot);
+</script>
+</body>
+</html>
